@@ -33,7 +33,7 @@ namespace DigitalWorld.Game
         private void BuildHud()
         {
             // 左上：レーダーと資金
-            radar = new Radar { Size = 196 }; hud.Add(radar); At(radar, 16, null, null, 14); var box = Box(hud, "panel"); At(box, 16, null, null, 218); box.style.width = 196; money = Text(box, "", "hudtext gold"); order = Text(box, "", "small dim");
+            radar = new Radar { Size = 196 }; hud.Add(radar); At(radar, 16, null, null, 14); var box = Box(hud, "panel"); At(box, 16, null, null, 218); box.style.width = 236; money = Text(box, "", "hudtext gold"); order = Text(box, "", "small dim");
             guide = Box(hud, "panel"); At(guide, 16, null, null, 300); guide.style.width = 290;
             // 上：時間・拠点・施設
             var top = Middle(hud, 10, true); teamRow = Box(top, "row"); siteRow = Box(top, "row"); siteRow.style.marginTop = 6; clock = new Label().Cls("panel big center"); clock.style.width = 96; clock.style.marginLeft = clock.style.marginRight = 3; note = Text(top, "", "panel small bad"); note.style.marginTop = 5;
@@ -41,7 +41,7 @@ namespace DigitalWorld.Game
             var left = Box(hud); At(left, 16, 30); left.style.width = 330; var r = Box(left, "panel"); rule = Text(r, "", "hudtext"); ruleWhy = Text(r, "", "tiny dim"); r.style.marginBottom = 6; statusRow = Box(left, "wrap"); var h = Box(left, "panel"); hpText = Text(h, "", "hudtext"); hp = Meter(h, Art.Hex(0x5CF08A)); stamina = Meter(h, Art.Hex(0xFFE04A), "meter thin"); stamina.parent.style.marginTop = 4;
             // 右下：武器とアイテム
             var right = Box(hud); At(right, null, 30, 18); right.style.alignItems = Align.FlexEnd; var w = Box(right, "panel"); w.style.alignItems = Align.FlexEnd; w.style.marginBottom = 6; weapon = Text(w, "", "hudtext"); ammo = Text(w, "", "h1"); slots = Box(right, "row");
-            var keys = Text(hud, "Q 持ちかえ　R 装填　C 回避　右クリック 防御／狙う　E 操作　F 調べる　T 命令　Tab 持ち物　M 地図　Esc メニュー", "tiny keys"); At(keys, null, 4, 18);
+            keys = Text(hud, Keys, "tiny keys"); goalMark = Text(hud, "", "goalmark"); badge = Text(hud, "", "panel hudtext gold"); At(badge, 222, null, null, 62); At(keys, null, 4, 18);
             // 中央
             cross = Box(hud); At(cross, 0, 0, 0, 0); cross.style.alignItems = Align.Center; cross.style.justifyContent = Justify.Center; cross.Add(new Crosshair()); hit = Text(cross, "×", "big"); hit.style.position = Position.Absolute; hit.style.fontSize = 34; hit.style.opacity = 0;
             var mid = Middle(hud, 236); resume = Text(mid, "画面をクリックすると、マウスで操作できます", "panel hudtext gold"); prompt = Box(mid, "prompt"); promptKey = Text(prompt, "E", "key"); promptText = Text(prompt, ""); channel = Meter(mid, Art.Hex(0x6EE2FF)); channel.parent.style.width = 260; channel.parent.style.marginTop = 6; channelText = Text(mid, "", "small");
@@ -51,19 +51,19 @@ namespace DigitalWorld.Game
             tint = Box(fxLayer, "layer"); tint.style.borderTopWidth = tint.style.borderBottomWidth = tint.style.borderLeftWidth = tint.style.borderRightWidth = 26; for (var i = 0; i < 9; i++) { var e = Box(fxLayer); e.style.position = Position.Absolute; glitch.Add(e); }
             foreach (var e in root.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore; toastsReady = true;
         }
-        private bool toastsReady;
+        private bool toastsReady; private Label keys, badge; private const string Keys = "Q 持ちかえ　R 装填　C 回避　右クリック 防御／狙う　E 操作　F 調べる　T 命令　Tab 持ち物　M 地図　Esc メニュー";
 
         public void StartMatch()
         {
             CloseModal(); Show(title, false); Show(hud, true); Show(tags, true); teamRow.Clear(); teamBars.Clear(); siteRow.Clear(); siteChips.Clear(); feed.Clear(); toasts.Clear(); slotKey = statusKey = ""; Array.Clear(done, 0, done.Length); lost = killer = ""; foreach (var d in dmg) d.l.RemoveFromHierarchy(); dmg.Clear();
             for (var i = 0; i < M.Teams.Count; i++) { if (i == (M.Teams.Count + 1) / 2) teamRow.Add(clock); var t = M.Teams[i]; var b = Box(teamRow, "panel"); b.style.width = 158; b.style.marginLeft = b.style.marginRight = 3; var l = Text(b, t.Name + (t == Mine ? "（自分）" : ""), "small"); l.style.color = Color.Lerp(Look.Team(i), Color.white, 0.25f); l.style.unityFontStyleAndWeight = FontStyle.Bold; teamBars.Add((b, Meter(b, Look.Team(i), "meter thin"))); }
-            foreach (var s in M.Sites) siteChips.Add(Text(siteRow, Short(s.Kind), "sitechip")); radar.M = M; radar.Game = game; Guide(); Banner("敵の拠点サーバーを破壊せよ", Look.Team(Me.Team), Mine.Name + "チーム　出撃");
+            foreach (var s in M.Sites) siteChips.Add(Text(siteRow, Short(s.Kind), "sitechip")); radar.M = M; radar.Game = game; modal.Clear(); guide.style.width = 290; var kind = game.Kind; keys.text = (kind == Kind.Practice ? "P ルールを変える　O CPUを止める／動かす　" : "") + Keys; badge.text = kind == Kind.Practice ? "練習" : kind == Kind.Online ? "オンライン" : ""; Show(badge, badge.text != ""); Show(goalMark, false); if (kind == Kind.Tutorial) { DrawLesson(); Banner("チュートリアル", Look.Team(Me.Team), "左の説明を見ながら、やってみよう"); return; } Guide(); Banner("敵の拠点サーバーを破壊せよ", Look.Team(Me.Team), Mine.Name + "チーム　出撃");
         }
         public static string Short(SiteKind k) => k == SiteKind.Resource ? "資源" : k == SiteKind.Market ? "市場" : k == SiteKind.Info ? "情報" : k == SiteKind.Defense ? "防衛" : k == SiteKind.Comm ? "通信" : "中央";
         private void Banner(string s, Color c, string sub = "") { big.text = s; big.style.color = Color.Lerp(c, Color.white, 0.3f); bigSub.text = sub; bigT = 2.8f; Show(bigSub, sub != ""); }
         private static readonly string[] Steps = { "パケット君に近づき、Eで荷物を受け取る", "拠点に戻り、チェストか武器製作台を使う", "色のついた円のサーバーを占領する", "装備を1つ強くする（製作・購入・強化）", "敵の城にある拠点サーバーを攻撃する" };
         private void Guide() { guide.Clear(); var n = done.Count(x => x); if (n == Steps.Length) { Show(guide, false); return; } Show(guide, true); Text(guide, "はじめの目標 " + n + "/" + Steps.Length, "small accent"); for (var i = 0; i < Steps.Length; i++) Text(guide, (done[i] ? "✓ " : "・") + Steps[i], done[i] ? "small good" : "small"); }
-        private void Step(int i) { if (done[i]) return; done[i] = true; Sfx.Play("kill", 0.5f); Guide(); }
+        private void Step(int i) { if (done[i] || game.Kind == Kind.Tutorial) return; done[i] = true; Sfx.Play("kill", 0.5f); Guide(); }
 
         public void Toast(string s, string cls = "") { if (!toastsReady) return; var t = Text(toasts, s, "toast " + cls); t.pickingMode = PickingMode.Ignore; while (toasts.childCount > 4) toasts.RemoveAt(0); t.schedule.Execute(() => t.style.opacity = 0).StartingIn(3200); t.schedule.Execute(() => t.RemoveFromHierarchy()).StartingIn(3700); }
         private void Feed(Fighter a, Fighter b, string how)
@@ -101,7 +101,7 @@ namespace DigitalWorld.Game
         // ───────── 毎フレーム ─────────
         public void Tick(float dt)
         {
-            if (game.Mode != Mode.Play) { Show(hud, false); Show(tags, false); Show(fxLayer, false); return; }
+            if (game.Mode == Mode.Title) TitleTick(); WindowTick(); if (game.Mode != Mode.Play) { Show(hud, false); Show(tags, false); Show(fxLayer, false); return; }
             // 画面を開いているあいだ、お知らせは最新の1件だけを下に出す
             for (var i = 0; i < toasts.childCount; i++) Show(toasts[i], !ModalOpen || i == toasts.childCount - 1); toasts.style.top = ModalOpen ? StyleKeyword.Auto : 126; toasts.style.bottom = ModalOpen ? 10 : StyleKeyword.Auto;
             Show(hud, !Paused && !ModalOpen); Show(tags, !ModalOpen); Show(fxLayer, true); var me = Me; if (me == null) return;
@@ -117,7 +117,8 @@ namespace DigitalWorld.Game
             // 中央
             Show(resume, game.NeedClick); Show(cross, me.Alive && !ModalOpen); hitT -= dt; hit.style.opacity = hitT > 0 ? 1 : 0; Prompt(me); bigT -= dt; bannerBox.style.opacity = me.Alive ? Mathf.Clamp01(bigT * 2) : 0;
             Show(respawn, !me.Alive); if (!me.Alive) { respawnText.text = Mine.Alive ? "復活まで " + Mathf.CeilToInt(Mathf.Max(0, me.Respawn)) + "秒" : "チーム敗北：観戦中（Escでメニュー）"; respawnLost.text = (killer != "" ? killer + "に倒された\n" : "") + lost; }
-            Tint(me); Tags(me, dt);
+            Tint(me); Tags(me, dt); LessonTick();
+            if (game.Kind == Kind.Practice) badge.text = "練習" + (M.Rules.Still ? "　CPU停止中" : "") + (M.Rules.God ? "　無敵" : "") + (M.Rules.Free ? "　製作無料" : ""); if (M.Rules.NoLimit) clock.text = "∞";
         }
         private bool Paused => game.Paused;
         private void Prompt(Fighter me)
@@ -136,7 +137,7 @@ namespace DigitalWorld.Game
         public List<string> Quick(Fighter f) => Items.All.Where(d => (d.Kind == ItemKind.Use || d.Kind == ItemKind.Trap) && f.Bag.Count(d.Id) > 0).Select(d => d.Id).Take(7).ToList();
         private void Slots(Fighter f) { var q = Quick(f); var k = string.Join(",", q.Select(i => i + f.Bag.Count(i))); if (k == slotKey) return; slotKey = k; slots.Clear(); for (var i = 0; i < q.Count; i++) { var s = Box(slots, "slot"); var r = Box(s, "row between"); Text(r, (i + 3).ToString(), "accent"); Text(r, "×" + f.Bag.Count(q[i])); Text(s, Items.Get(q[i]).Name); foreach (var e in s.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore; } }
         public static string OrderName(Order o) => o == Order.Attack ? "敵拠点を攻める" : o == Order.Defend ? "拠点を守る" : o == Order.Capture ? "施設を占領する" : o == Order.Collect ? "パケット君を集める" : "おまかせ";
-        public void NextOrder() { Mine.Order = (Order)(((int)Mine.Order + 1) % 5); Sfx.Play("open"); Toast("命令：" + OrderName(Mine.Order), "gold"); }
+        public void NextOrder() { var next = (Order)(((int)Mine.Order + 1) % 5); game.Act(Do.Order, (int)next); Mine.Order = next; Sfx.Play("open"); Toast("命令：" + OrderName(Mine.Order), "gold"); }
 
         private void Tint(Fighter f)
         {

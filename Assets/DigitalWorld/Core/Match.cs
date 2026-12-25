@@ -8,6 +8,24 @@ namespace DigitalWorld.Core
     public sealed class MatchSettings
     {
         public int Teams = 2, Size = 5, Seed = 1, Difficulty = 1; public float Minutes = 15; public bool Human = true; public int Seat; public string PlayerName = "あなた";
+        /// <summary>オンライン対戦の参加者。null なら1人用（Human と Seat を使う）。空いた席は CPU が埋める。</summary>
+        public List<NetPlayer> Players; public int You;
+    }
+    public sealed class NetPlayer { public int Id, Team, Seat; public string Name; }
+
+    /// <summary>練習とチュートリアルで、試合中に変えられるルール。既定値はふつうの試合。</summary>
+    public sealed class Rules
+    {
+        public bool Still;          // CPU が動かない
+        public bool Calm;           // 設備が攻撃しない
+        public bool God;            // 人間はダメージを受けない
+        public bool Ammo;           // 人間の弾が減らない
+        public bool Free;           // 人間の製作・設備・買い物が無料
+        public bool NoLimit;        // 時間切れにならない
+        public bool CoreSafe;       // 拠点サーバーが壊れない
+        public bool FastCapture;    // 占領が4倍速い
+        public int Drop = -1;       // 倒されたときの DropRule（-1＝ふつう）
+        public float Respawn = -1;  // 復活までの秒（-1＝ふつう）
     }
 
     /// <summary>1試合ぶんの状態と規則。Tick を毎秒60回呼ぶ。描画・音・キー入力のことは知らない。</summary>
@@ -17,7 +35,7 @@ namespace DigitalWorld.Core
         public static readonly string[] TeamNames = { "シアン", "マゼンタ", "アンバー", "グリーン" };
         private static readonly string[] Names = { "ピコ", "ナノ", "テラ", "ギガ", "ルート", "ノード", "ビット", "エコー", "プロキシ", "ソケット", "カーネル", "スレッド", "クエリ", "バイト", "ハッシュ", "トークン", "キャッシュ", "シェル", "パス", "ポート" };
 
-        public readonly MatchSettings Set; public readonly Layout Map; public readonly World World; public readonly Nav Nav; public readonly Random Rnd;
+        public readonly MatchSettings Set; public readonly Rules Rules = new Rules(); public readonly Layout Map; public readonly World World; public readonly Nav Nav; public readonly Random Rnd;
         public readonly List<Team> Teams = new List<Team>(); public readonly List<Fighter> Fighters = new List<Fighter>(); public readonly List<Structure> Structures = new List<Structure>();
         public readonly List<Packet> Packets = new List<Packet>(); public readonly List<DropBox> Boxes = new List<DropBox>(); public readonly List<Mine> Mines = new List<Mine>(); public readonly List<Decoy> Decoys = new List<Decoy>(); public readonly List<Shot> Shots = new List<Shot>();
         public readonly List<GameEvent> Events = new List<GameEvent>();      // 描画側が読んで空にする
@@ -36,10 +54,10 @@ namespace DigitalWorld.Core
             var names = Names.OrderBy(_ => Rnd.Next()).ToList(); var n = 0;
             foreach (var t in Teams) for (var i = 0; i < set.Size; i++)
                 {
-                    var human = set.Human && t.Index == set.Seat && i == 0;
-                    var f = new Fighter { Id = ids++, Team = t.Index, Human = human, Name = human ? set.PlayerName : names[n++ % names.Count] };
+                    var guest = set.Players?.Find(p => p.Team == t.Index && p.Seat == i); var human = set.Players != null ? guest != null : set.Human && t.Index == set.Seat && i == 0;
+                    var f = new Fighter { Id = ids++, Team = t.Index, Human = human, Name = guest != null ? guest.Name : human ? set.PlayerName : names[n++ % names.Count], Owner = guest?.Id ?? 0 };
                     f.Bag.Add("patch", 2); f.Bag.Add(human ? "scanner" : "antivirus"); f.Brain = human ? null : new Brain(this, f, i);
-                    Fighters.Add(f); t.Members.Add(f); Place(f, SpawnAt(t, i)); if (human) Player = f;
+                    Fighters.Add(f); t.Members.Add(f); Place(f, SpawnAt(t, i)); if (guest != null ? guest.Id == set.You : human) Player = f;
                 }
             for (var i = 0; i < 9; i++) SpawnTrain(true);
         }
@@ -79,7 +97,7 @@ namespace DigitalWorld.Core
         {
             if (Over) return;
             Time += Dt; Frame++;
-            for (var i = 0; i < Fighters.Count; i++) { var f = Fighters[i]; f.Prev = f.Pos; f.PrevYaw = f.Yaw; if (f.Alive) { f.Brain?.Think(); Step(f); } else if (!f.Guard) Dead(f); }
+            for (var i = 0; i < Fighters.Count; i++) { var f = Fighters[i]; f.Prev = f.Pos; f.PrevYaw = f.Yaw; if (f.Alive) { if (f.Brain != null) { if (Rules.Still) f.Cmd.Clear(); else f.Brain.Think(); } if (f.Owner > 0) f.Ack++; Step(f); } else if (!f.Guard) Dead(f); }
             Fighters.RemoveAll(f => f.Guard && !f.Alive && (f.Respawn -= Dt) < 0);
             StepShots(); StepStructures(); StepSites(); StepPackets(); StepThings();
             foreach (var t in Teams) if (t.Alive) StepTeam(t);
@@ -97,22 +115,38 @@ namespace DigitalWorld.Core
 
         private static void Down(ref float v) { if (v > 0) v = Math.Max(0, v - Dt); }
 
-        private void Step(Fighter f)
+        /// <summary>時間で減るもの。通信の受け手側でも同じように進める。</summary>
+        private void Timers(Fighter f)
         {
-            var c = f.Cmd;
             Down(ref f.Cool); Down(ref f.DodgeCool); Down(ref f.Hurt); Down(ref f.UseCool); Down(ref f.Glitch); Down(ref f.Jam); Down(ref f.Corrupt); Down(ref f.Boost); Down(ref f.Immune); Down(ref f.Safe); Down(ref f.NoArmor); Down(ref f.Combat); Down(ref f.Swing);
             f.Load = Math.Max(0, f.Load - 0.16f * Dt); for (var i = 0; i < 4; i++) Down(ref f.Seen[i]);
+        }
+
+        private void Step(Fighter f)
+        {
+            Timers(f);
             if (f.Infect > 0)
             {
                 Down(ref f.Infect); Harm(f, 5 * Dt, f.InfectBy, null, true); if (!f.Alive) return;
                 if (Frame % 60 == f.Id % 60 && f.Infect > 1.2f) foreach (var o in Fighters) if (o != f && o.Alive && o.Team == f.Team && o.Infect <= 0 && Vec.Dist(o.Pos, f.Pos) < 3.5f && !Protected(o)) { o.Infect = f.Infect - 1; o.InfectBy = f.InfectBy; Say(Ev.Info, o.Pos, o, null, -1, "感染がうつった"); }
             }
             if (f.Combat <= 0 && f.Hp < f.MaxHp) f.Hp = Math.Min(f.MaxHp, f.Hp + 4 * Dt);
+            Motion(f); var c = f.Cmd;
+            if (f.Reloading > 0 && (f.Reloading -= Dt * (f.Boost > 0 ? 1.25f : 1)) <= 0) { f.Reloading = 0; f.Ammo = f.Gun.Def.Mag; }
+            if (c.Reload) Reload(f);
+            if (f.Strike > 0 && (f.Strike -= Dt) <= 0) Strike(f);
+            if (c.Attack && !f.Guarding && f.DodgeT <= 0) Attack(f);
+            if (c.Use != null) Use(f, c.Use);
+            Interact(f, c.Interact, c.Inspect);
+            c.Jump = c.Dodge = c.Reload = false; c.Weapon = -1; c.Use = null;      // 押した瞬間だけの操作
+        }
 
-            // 武器の持ちかえと構え
+        /// <summary>持ちかえ・構え・移動・向き。オンラインでは、自分の分を手元でも先に動かす。</summary>
+        private void Motion(Fighter f)
+        {
+            var c = f.Cmd;
             if (c.Weapon >= 0 && c.Weapon != f.Active) { f.Active = c.Weapon; f.Reloading = 0; f.Cool = Math.Max(f.Cool, 0.22f); f.Strike = 0; }
             var melee = f.Active == 0; f.Guarding = melee && c.Alt && f.Stamina > 2 && f.DodgeT <= 0 && f.Strike <= 0; f.Aiming = !melee && c.Alt;
-            var busy = f.Channel != null;
 
             // 移動
             var move = c.Move.Flat(); var len = move.Length(); if (len > 1) { move /= len; len = 1; }
@@ -134,14 +168,6 @@ namespace DigitalWorld.Core
             var aim = c.Aim - f.Eye; f.Pitch = (float)Math.Atan2(aim.Y, aim.Flat().Length());
             var face = c.Attack || c.Alt || f.Swing > 0 || f.Strike > 0 || (!melee && f.Cool > 0) ? aim.Flat() : f.DodgeT > 0 ? f.DodgeDir : f.Vel.Flat();
             if (face.LengthSquared() > 0.2f) { var to = face.Yaw(); var d = (to - f.Yaw + 9.42477796f) % 6.28318531f - 3.14159265f; f.Yaw += Vec.Clamp(d, -16 * Dt, 16 * Dt); }
-
-            if (f.Reloading > 0 && (f.Reloading -= Dt * (f.Boost > 0 ? 1.25f : 1)) <= 0) { f.Reloading = 0; f.Ammo = f.Gun.Def.Mag; }
-            if (c.Reload) Reload(f);
-            if (f.Strike > 0 && (f.Strike -= Dt) <= 0) Strike(f);
-            if (c.Attack && !f.Guarding && f.DodgeT <= 0) Attack(f);
-            if (c.Use != null) Use(f, c.Use);
-            Interact(f, c.Interact, c.Inspect);
-            c.Jump = c.Dodge = c.Reload = false; c.Weapon = -1; c.Use = null;      // 押した瞬間だけの操作
         }
 
         private void StepTeam(Team t)
@@ -168,7 +194,7 @@ namespace DigitalWorld.Core
                 }
             var live = Teams.Where(t => t.Alive).ToList();
             if (live.Count <= 1 && Teams.Count > 1) { End(live.Count == 1 ? live[0].Index : -1, live.Count == 1 ? "敵の拠点サーバーをすべて破壊した" : "同時に拠点が破壊された"); return; }
-            if (Time < Limit) return;
+            if (Time < Limit || Rules.NoLimit) return;
             var rank = live.OrderByDescending(t => Math.Round(t.Core.Hp / t.Core.MaxHp, 2)).ThenByDescending(t => Sites.Count(s => s.Owner == t.Index)).ThenByDescending(t => t.Kills).ToList();
             End(rank[0].Index, "時間切れ：拠点の残り耐久・占領数・撃破数で判定");
         }

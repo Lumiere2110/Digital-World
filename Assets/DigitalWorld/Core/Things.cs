@@ -20,7 +20,8 @@ namespace DigitalWorld.Core
 
     public sealed class Fighter
     {
-        public int Id, Team; public string Name; public bool Human, Guard, Boss;
+        public int Id, Team, Owner; public string Name; public bool Human, Guard, Boss;      // Owner＝オンラインの参加者番号（0＝CPU か1人用）
+        public int Ack; public Vector3 NetPos, NetVel; public float NetYaw, NetAge;           // 通信の受け手が使う
         public Vector3 Pos, Prev, Vel, Home; public float Yaw, PrevYaw, Pitch; public bool Grounded = true;
         public float Hp = 100, MaxHp = 100, Stamina = 100, Respawn; public bool Alive = true;
         public readonly Command Cmd = new Command();
@@ -118,7 +119,7 @@ namespace DigitalWorld.Core
     public sealed class DropBox { public int Id; public Vector3 Pos; public float Life = 90; public string From; public readonly List<Stack> Items = new List<Stack>(); }
     public sealed class Spawn { public Vector3 Pos; public Stack Item; public float Time; }
     public sealed class Mine { public int Id, Team; public Vector3 Pos; public float Arm = 1.5f; public readonly bool[] Known = new bool[4]; }
-    public sealed class Decoy { public int Team; public Vector3 Pos; public float Time = 40; public float Seed; }
+    public sealed class Decoy { public int Id, Team; public Vector3 Pos; public float Time = 40; public float Seed; }
     public sealed class Shot
     {
         public int Id, Team; public Fighter By; public Structure Tower; public Vector3 Pos, Prev, Vel; public float Life, Damage; public ItemDef Def; public bool Grenade, Dead, Special = true; public int Plus;

@@ -130,7 +130,7 @@ namespace DigitalWorld.EditorTools
 
         private static void Player()
         {
-            PlayerSettings.productName = "DIGITAL WORLD"; PlayerSettings.companyName = "Lumiere"; PlayerSettings.bundleVersion = "1.0.1";
+            PlayerSettings.productName = "DIGITAL WORLD"; PlayerSettings.companyName = "Lumiere"; PlayerSettings.bundleVersion = "1.1.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900; PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = false;

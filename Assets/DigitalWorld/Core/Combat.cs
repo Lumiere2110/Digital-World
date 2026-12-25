@@ -15,7 +15,7 @@ namespace DigitalWorld.Core
             var w = f.Hand; var d = w.Def; var pace = d.Rate * (f.Boost > 0 ? 1.3f : 1) * f.Slow; f.Safe = 0;
             if (f.Active == 0) { f.Cool = 1 / pace; f.Strike = 0.13f; f.Swing = 0.34f; f.Combo++; Say(Ev.Swing, f.Chest, f); return; }
             if (f.Ammo <= 0) { Reload(f); return; }
-            f.Ammo--; f.Cool = 1 / pace;
+            if (!(Rules.Ammo && f.Human)) f.Ammo--; f.Cool = 1 / pace;
             var from = f.Eye + Vec.Dir(f.Yaw) * 0.5f; var dir = (f.Cmd.Aim - from).Norm(); if (Vector3.Dot(dir, (f.Cmd.Aim - f.Eye).Norm()) < 0.3f) dir = (f.Cmd.Aim - f.Eye).Norm();
             // 壁に銃口がめり込んでいるときは、体の中心から撃つ
             if (!World.Sees(f.Eye, from, f.Team)) from = f.Eye;
@@ -55,6 +55,7 @@ namespace DigitalWorld.Core
         /// <summary>人へのダメージ。def は武器（感染などの継続ダメージでは null）。</summary>
         public void Harm(Fighter f, float amount, Fighter by, ItemDef def, bool silent = false, bool special = true)
         {
+            if (Rules.God && f.Human) return;
             if (!f.Alive || (f.Safe > 0 && !silent) || (f.DodgeT > 0.05f && !silent)) return;
             if (by != null && by.Jam > 0) special = false;
             var element = def?.Element ?? Element.Physical;
@@ -79,7 +80,7 @@ namespace DigitalWorld.Core
 
         public void Wreck(Structure s, float amount, Fighter by)
         {
-            if (!s.Alive || (by != null && s.Side == by.Team)) return;
+            if (!s.Alive || (by != null && s.Side == by.Team) || (Rules.CoreSafe && s.Kind == StructKind.Core)) return;
             amount *= Decay; s.Hp -= amount; s.Hurt = 8; if (by != null) { by.Damage += amount * 0.5f; if (s.Kind == StructKind.Core && by.Team >= 0) Teams[by.Team].Dealt += amount; }
             Say(Ev.Spark, s.Top, by, null, s.Team, null, s, amount);
             if (s.Alive) return;
@@ -91,7 +92,7 @@ namespace DigitalWorld.Core
         {
             f.Alive = false; f.Hp = 0; f.Deaths++; f.Channel = null; f.ChannelTime = 0; if (by != null && by.Team == f.Team) by = null;
             if (f.Guard) { f.Respawn = 0.5f; if (by != null && by.Team >= 0) Teams[by.Team].Money += f.Boss ? 80 : 25; Say(Ev.Kill, f.Chest, by, f); return; }
-            f.Respawn = Math.Min(10, 5 + Time / 150);
+            f.Respawn = Rules.Respawn >= 0 ? Rules.Respawn : Math.Min(10, 5 + Time / 150);
             if (by != null && by.Team >= 0) { by.Kills++; by.Streak++; var t = Teams[by.Team]; t.Kills++; t.Money += f.Bounty ? 90 : 20; }
             Say(Ev.Kill, f.Chest, by, f, -1, f.Bounty ? "賞金首" : null);
             Drop(f); f.Streak = 0;
@@ -101,6 +102,7 @@ namespace DigitalWorld.Core
         public bool Danger(Vector3 p) => p.Flat().Length() < 22;
         public DropRule Rule(Fighter f, out string why)
         {
+            if (Rules.Drop >= 0) { why = "練習のルール"; return (DropRule)Rules.Drop; }
             if (f.Backup) { why = "データバックアップ"; return DropRule.Keep; }
             if (f.Armor != null && f.Armor.Id == "vault") { why = "暗号化ストレージ"; return DropRule.Keep; }
             if (f.Corrupt > 0) { why = "データ破損"; return DropRule.All; }
@@ -170,7 +172,7 @@ namespace DigitalWorld.Core
             foreach (var x in Structures) if (x.Alive && x.Side != s.Team && x.Kind != StructKind.Core && x.Kind != StructKind.Gate && Reach(x, s.Pos) < 7) x.Off = Math.Max(x.Off, 6);
         }
         /// <summary>設備が撃つ弾。</summary>
-        private static readonly ItemDef TowerShot = new ItemDef { Id = "tower", Name = "防衛タワー", Kind = ItemKind.Gun, Speed = 70, Range = 45 };
+        public static readonly ItemDef TowerShot = new ItemDef { Id = "tower", Name = "防衛タワー", Kind = ItemKind.Gun, Speed = 70, Range = 45 };
 
         // ───────── アイテムを使う ─────────
         public bool Use(Fighter f, string id)
@@ -187,7 +189,7 @@ namespace DigitalWorld.Core
                     foreach (var p in Packets) if (Vec.Dist(p.Pos, f.Pos) < 45) p.Known[f.Team] = true; foreach (var m in Mines) if (Vec.Dist(m.Pos, f.Pos) < 45) m.Known[f.Team] = true;
                     Say(Ev.Use, f.Pos, f, null, -1, "scan"); break;
                 case "jammer": { var v = (f.Cmd.Aim - f.Eye).Norm() * 19 + new Vector3(0, 4.5f, 0); Shots.Add(new Shot { Id = ids++, Team = f.Team, By = f, Pos = f.Eye, Prev = f.Eye, Vel = v, Life = 2.5f, Def = d, Grenade = true }); Say(Ev.Swing, f.Chest, f); break; }
-                case "decoy": Decoys.Add(new Decoy { Team = f.Team, Pos = f.Pos, Seed = Rand(0, 9) }); Say(Ev.Use, f.Pos, f); break;
+                case "decoy": Decoys.Add(new Decoy { Id = ids++, Team = f.Team, Pos = f.Pos, Seed = Rand(0, 9) }); Say(Ev.Use, f.Pos, f); break;
                 case "mine": Mines.Add(new Mine { Id = ids++, Team = f.Team, Pos = f.Pos.Flat() }); Say(Ev.Plant, f.Pos, f, null, -1, d.Name); break;
                 case "phishing": case "malware":
                     var pk = Packets.Where(p => p.Age > 0 && !p.Opened && p.Trap == null && Vec.Dist(p.Pos, f.Pos) < 4).OrderBy(p => Vec.Dist(p.Pos, f.Pos)).FirstOrDefault(); if (pk == null) return Deny(f, "近くのパケット君に仕込む");

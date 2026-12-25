@@ -18,7 +18,7 @@ namespace DigitalWorld.Core
                 switch (s.Kind)
                 {
                     case StructKind.Tower:
-                        if (s.Cool > 0) break;
+                        if (s.Cool > 0) break; if (Rules.Calm) { s.Target = null; break; }
                         var range = 25 + 2f * s.Level; Fighter best = null; var bd = range;
                         foreach (var f in Fighters) { if (!f.Alive || f.Team == s.Side || f.Safe > 0) continue; var d = Vec.Dist(f.Pos, s.Pos); if (d < bd && World.Sees(s.Top + new Vector3(0, 1, 0), f.Chest, -9) | Shows(s, f)) { bd = d; best = f; } }
                         s.Target = best; if (best == null) { s.Cool = 0.25f; break; }
@@ -89,7 +89,7 @@ namespace DigitalWorld.Core
             s.Contested = clash; if (clash) return;
             if (team < 0 || team == s.Owner || !CanHold(s, team, out _)) { s.Cap = Math.Max(0, s.Cap - Dt * 0.6f); if (s.Cap <= 0) s.CapTeam = -1; return; }
             if (s.CapTeam != team) { s.Cap -= Dt * 2; if (s.Cap <= 0) { s.Cap = 0; s.CapTeam = team; } return; }
-            s.Cap += Dt * (1 + 0.35f * Math.Min(2, n - 1)); if (s.Cap < s.Need) return;
+            s.Cap += Dt * (Rules.FastCapture ? 4 : 1) * (1 + 0.35f * Math.Min(2, n - 1)); if (s.Cap < s.Need) return;
             foreach (var f in Fighters) if (f.Alive && !f.Guard && f.Team == team && Vec.Dist(f.Pos, s.Pos) < s.Radius) f.Captures++;
             SetOwner(s, team);
         }
@@ -268,9 +268,11 @@ namespace DigitalWorld.Core
 
         // ───────── 製作・売買・設置（画面と CPU の両方が使う）。成功なら null、失敗なら理由 ─────────
         public int Stock(Fighter f, string id) => f.Bag.Count(id) + TeamOf(f).Chest.Count(id);
+        public bool CanPay(Fighter f, float money, int shards, int crystals) => (Rules.Free && f.Human) || (TeamOf(f).Money >= money && Stock(f, Items.Shard) >= shards && Stock(f, Items.Crystal) >= crystals);
         private bool Pay(Fighter f, float money, int shards, int crystals)
         {
-            var t = TeamOf(f); if (t.Money < money || Stock(f, Items.Shard) < shards || Stock(f, Items.Crystal) < crystals) return false; t.Money -= money;
+            if (Rules.Free && f.Human) return true;
+            var t = TeamOf(f); if (!CanPay(f, money, shards, crystals)) return false; t.Money -= money;
             void Take(string id, int n) { n -= f.Bag.Remove(id, n); if (n > 0) t.Chest.Remove(id, n); } Take(Items.Shard, shards); Take(Items.Crystal, crystals); return true;
         }
         public string Craft(Fighter f, string id)

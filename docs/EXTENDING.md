@@ -11,4 +11,7 @@
 | 中立サーバー | `SiteKind` と `Site`（条件・効果の文）、配置を `Core/Layout.cs`、占領の処理を `Core/Field.cs`、建物を `MapView.Building` に書く |
 | パケット君の種類 | `PacketKind`、出現率 `Kind()`、中身 `Load()`、帯の色 `PacketView.Band` |
 | CPUの行動 | `Core/Brain.cs`。人間と同じ `Command` を書くだけにして、状態を直接変えない |
-| オンライン対戦 | 全員の `Command` を集めて `Match.Tick()` を同じ順で呼ぶ形に広げる。乱数は `Match.Rnd` だけを使っている |
+| 練習で変えられるルール | `Match.cs` の `Rules` に項目を足して効かせ、`Runtime/Menu.cs` の `DrawRules` にボタンを足す |
+| チュートリアルの課題 | `Core/Lesson.cs` に `Add(…)` を1つ足す。`LessonTests` にも、その課題の進め方を足す |
+| 試合の状態（新しい変数） | `Core/Net.cs` の `Sync` に1行足す。書き忘れると、オンラインのほかの人に伝わらない。通信の形が変わるので、`Online.Version` と `Server/lobby.js` の `VERSION` を1つ上げる |
+| 画面からの操作 | `Core/Acts.cs` の `Do` と `Match.Act` に足し、画面からは `game.Act` で呼ぶ |
