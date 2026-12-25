@@ -130,7 +130,7 @@ namespace DigitalWorld.EditorTools
 
         private static void Player()
         {
-            PlayerSettings.productName = "DIGITAL WORLD"; PlayerSettings.companyName = "Lumiere"; PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.productName = "DIGITAL WORLD"; PlayerSettings.companyName = "Lumiere"; PlayerSettings.bundleVersion = "1.0.1";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900; PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = false;
@@ -155,6 +155,15 @@ namespace DigitalWorld.EditorTools
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = target });
             Debug.Log("[DW] Build " + target + ": " + report.summary.result + " / " + report.summary.totalErrors + " errors");
             if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        [MenuItem("DIGITAL WORLD/Build WebGL")]
+        public static void BuildWebGL()
+        {
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true; PlayerSettings.WebGL.template = "PROJECT:DigitalWorld";
+            PlayerSettings.WebGL.nameFilesAsHashes = true; // 更新したとき、ブラウザに残った古いファイルと混ざらないように
+            if (Directory.Exists("Builds/WebGL")) Directory.Delete("Builds/WebGL", true);
+            Build(BuildTarget.WebGL, "Builds/WebGL");
         }
 
         [MenuItem("DIGITAL WORLD/Build Windows")]

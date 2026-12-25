@@ -50,7 +50,17 @@ namespace DigitalWorld.Game
             Yaw = Me.Yaw * Mathf.Rad2Deg; Pitch = 6; pivot = Me.Pos.U() + Vector3.up * 1.7f; Lock(true); Ui.StartMatch();
         }
         public void SaveSettings() { Sfx.SetVolume(Sfx.Volume); if (Auto) return; PlayerPrefs.SetFloat("sensitivity", Sensitivity); PlayerPrefs.SetFloat("volume", Sfx.Volume); PlayerPrefs.Save(); }
-        public void Lock(bool on) { wantLock = on; if (Auto || NoGrab) return; Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
+        public static bool Web => Application.platform == RuntimePlatform.WebGLPlayer;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int DW_IsPointerLocked();
+        public static bool MouseLocked => DW_IsPointerLocked() == 1;
+#else
+        public static bool MouseLocked => Cursor.lockState == CursorLockMode.Locked;
+#endif
+        /// <summary>ブラウザで、クリックするまでマウスを固定できない状態。</summary>
+        public bool NeedClick => Web && wantLock && !MouseLocked; private float lockedFor;
+        // ブラウザで固定が外れたあとは、いったん None に戻さないと固定し直されない
+        public void Lock(bool on) { wantLock = on; if (Auto || NoGrab) return; if (on && !MouseLocked) Cursor.lockState = CursorLockMode.None; Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !on; }
 
         // ───────── 毎フレーム ─────────
         private void Update()
@@ -71,15 +81,17 @@ namespace DigitalWorld.Game
         private void Controls(float dt)
         {
             var me = Me; var c = me.Cmd; var kb = Keyboard.current; var mouse = Mouse.current; if (Auto || kb == null || mouse == null) { Aim(c); return; }
+            // ブラウザは Esc をマウスの解放に使い、ゲームにはキーが届かない。しばらく固定されていたマウスが外れたら Esc とみなす
+            if (NeedClick && lockedFor > 0.3f && !Ui.ModalOpen) Ui.OpenPause(); lockedFor = MouseLocked ? lockedFor + Time.unscaledDeltaTime : 0;
             if (kb.escapeKey.wasPressedThisFrame) { if (Ui.ModalOpen) Ui.CloseModal(); else Ui.OpenPause(); }
             else if (kb.tabKey.wasPressedThisFrame || (Ui.ModalOpen && kb.eKey.wasPressedThisFrame && !Paused)) { if (Ui.ModalOpen && !Paused) { Ui.CloseModal(); me.Rest = 1; } else if (!Paused) Ui.OpenBag(); }
             else if (kb.mKey.wasPressedThisFrame && !Paused) { if (Ui.ModalOpen) Ui.CloseModal(); else Ui.OpenMap(); }
-            var free = !Ui.ModalOpen; if (wantLock != free) Lock(free); if (free && !NoGrab && Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame) { Lock(true); return; }
+            var free = !Ui.ModalOpen; if (wantLock != free) Lock(free); if (free && !NoGrab && !MouseLocked && mouse.leftButton.wasPressedThisFrame) { Lock(true); return; }
             if (!free) { var keep = c.Aim; c.Clear(); c.Aim = keep; return; }
             var d = mouse.delta.ReadValue(); var k = Sensitivity * (me.Aiming ? 0.55f / me.Gun.Def.Zoom * 1.25f : 1); Yaw += d.x * 0.09f * k; Pitch = Mathf.Clamp(Pitch - d.y * 0.075f * k, -55, 65);
             Yaw += ((kb.rightArrowKey.isPressed ? 1 : 0) - (kb.leftArrowKey.isPressed ? 1 : 0)) * 110 * dt; Pitch = Mathf.Clamp(Pitch - ((kb.upArrowKey.isPressed ? 1 : 0) - (kb.downArrowKey.isPressed ? 1 : 0)) * 70 * dt, -55, 65);
             var move = new Vector3((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), 0, (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0)); c.Move = (Quaternion.Euler(0, Yaw, 0) * Vector3.ClampMagnitude(move, 1)).N(); c.Run = kb.leftShiftKey.isPressed; c.Attack = mouse.leftButton.isPressed; c.Alt = mouse.rightButton.isPressed; c.Interact = kb.eKey.isPressed; c.Inspect = kb.fKey.isPressed;
-            if (kb.spaceKey.wasPressedThisFrame) c.Jump = true; if (kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame) c.Dodge = true; if (kb.rKey.wasPressedThisFrame) c.Reload = true;
+            if (kb.spaceKey.wasPressedThisFrame) c.Jump = true; if (!Web && kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame) c.Dodge = true; if (kb.rKey.wasPressedThisFrame) c.Reload = true;
             if (kb.digit1Key.wasPressedThisFrame) c.Weapon = 0; if (kb.digit2Key.wasPressedThisFrame) c.Weapon = 1; if (kb.qKey.wasPressedThisFrame || Mathf.Abs(mouse.scroll.ReadValue().y) > 0.1f && me.Cool <= 0) c.Weapon = 1 - me.Active;
             for (var i = 0; i < 7; i++) if (kb[Key.Digit3 + i].wasPressedThisFrame) { var q = Ui.Quick(me); if (i < q.Count) c.Use = q[i]; } if (kb.tKey.wasPressedThisFrame) Ui.NextOrder(); Aim(c);
         }

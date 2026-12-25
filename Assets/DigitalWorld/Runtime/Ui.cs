@@ -12,7 +12,7 @@ namespace DigitalWorld.Game
     public sealed partial class Ui : MonoBehaviour
     {
         private GameManager game; private VisualElement root, tags, hud, modal, title, fxLayer, toasts, feed, prompt, statusRow, slots, teamRow, siteRow, respawn, tint, hit, guide, bannerBox; private Radar radar;
-        private VisualElement hp, stamina, channel, cross; private Label hpText, money, order, rule, ruleWhy, clock, note, weapon, ammo, promptKey, promptText, channelText, respawnText, respawnLost, big, bigSub; private float bigT, hitT; private string slotKey = "", statusKey = "", feedKey = "";
+        private VisualElement hp, stamina, channel, cross; private Label resume, hpText, money, order, rule, ruleWhy, clock, note, weapon, ammo, promptKey, promptText, channelText, respawnText, respawnLost, big, bigSub; private float bigT, hitT; private string slotKey = "", statusKey = "", feedKey = "";
         private readonly List<(VisualElement root, VisualElement bar)> teamBars = new List<(VisualElement, VisualElement)>(); private readonly List<Label> siteChips = new List<Label>(); private readonly List<VisualElement> glitch = new List<VisualElement>();
         private readonly List<(Label l, Vector3 p, float t)> dmg = new List<(Label, Vector3, float)>(); private readonly List<(VisualElement e, Label l, VisualElement bar)> names = new List<(VisualElement, Label, VisualElement)>(); private readonly List<Label> marks = new List<Label>(); private int nameN, markN;
         private Match M => game.Match; private Fighter Me => game.Me; private Team Mine => M.Teams[Me.Team]; public bool ModalOpen => modal.childCount > 0;
@@ -44,7 +44,7 @@ namespace DigitalWorld.Game
             var keys = Text(hud, "Q 持ちかえ　R 装填　C 回避　右クリック 防御／狙う　E 操作　F 調べる　T 命令　Tab 持ち物　M 地図　Esc メニュー", "tiny keys"); At(keys, null, 4, 18);
             // 中央
             cross = Box(hud); At(cross, 0, 0, 0, 0); cross.style.alignItems = Align.Center; cross.style.justifyContent = Justify.Center; cross.Add(new Crosshair()); hit = Text(cross, "×", "big"); hit.style.position = Position.Absolute; hit.style.fontSize = 34; hit.style.opacity = 0;
-            var mid = Middle(hud, 236); prompt = Box(mid, "prompt"); promptKey = Text(prompt, "E", "key"); promptText = Text(prompt, ""); channel = Meter(mid, Art.Hex(0x6EE2FF)); channel.parent.style.width = 260; channel.parent.style.marginTop = 6; channelText = Text(mid, "", "small");
+            var mid = Middle(hud, 236); resume = Text(mid, "画面をクリックすると、マウスで操作できます", "panel hudtext gold"); prompt = Box(mid, "prompt"); promptKey = Text(prompt, "E", "key"); promptText = Text(prompt, ""); channel = Meter(mid, Art.Hex(0x6EE2FF)); channel.parent.style.width = 260; channel.parent.style.marginTop = 6; channelText = Text(mid, "", "small");
             var b = Middle(hud, 150, true); bannerBox = Box(b, "banner"); big = Text(bannerBox, "", "huge"); bigSub = Text(bannerBox, "", "h2 center"); bigSub.style.marginTop = 0; bigSub.style.marginBottom = 0;
             respawn = Middle(hud, 330); var rb = Box(respawn, "card"); rb.style.width = 520; rb.style.alignItems = Align.Center; respawnText = Text(rb, "", "h1 center"); respawnLost = Text(rb, "", "gap center");
             feed = Box(hud); At(feed, null, null, 18, 14); feed.style.alignItems = Align.FlexEnd;
@@ -115,7 +115,7 @@ namespace DigitalWorld.Game
             Status(me); weapon.text = me.Hand.Label; ammo.text = me.Active == 0 ? "近接" : me.Reloading > 0 ? "装填中" : me.Ammo + " / " + me.Gun.Def.Mag; Slots(me);
             money.text = "資金 " + (int)Mine.Money; order.text = "データ片 " + M.Stock(me, Items.Shard) + "　結晶 " + M.Stock(me, Items.Crystal) + "\n味方への命令：" + OrderName(Mine.Order); radar.MarkDirtyRepaint();
             // 中央
-            Show(cross, me.Alive && !ModalOpen); hitT -= dt; hit.style.opacity = hitT > 0 ? 1 : 0; Prompt(me); bigT -= dt; bannerBox.style.opacity = me.Alive ? Mathf.Clamp01(bigT * 2) : 0;
+            Show(resume, game.NeedClick); Show(cross, me.Alive && !ModalOpen); hitT -= dt; hit.style.opacity = hitT > 0 ? 1 : 0; Prompt(me); bigT -= dt; bannerBox.style.opacity = me.Alive ? Mathf.Clamp01(bigT * 2) : 0;
             Show(respawn, !me.Alive); if (!me.Alive) { respawnText.text = Mine.Alive ? "復活まで " + Mathf.CeilToInt(Mathf.Max(0, me.Respawn)) + "秒" : "チーム敗北：観戦中（Escでメニュー）"; respawnLost.text = (killer != "" ? killer + "に倒された\n" : "") + lost; }
             Tint(me); Tags(me, dt);
         }
