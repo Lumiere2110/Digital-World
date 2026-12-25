@@ -21,11 +21,11 @@ html,body{margin:0;height:100%;background:#0b1024;color:#e8f0ff;font-family:syst
 (function(){var o=Element.prototype.requestPointerLock;if(!o)return;Element.prototype.requestPointerLock=function(){var r=o.apply(this,arguments);if(r&&r.catch)r.catch(function(e){console.warn("pointer lock: "+e)});return r}})();
 if(!matchMedia("(any-pointer:fine)").matches)document.getElementById("pc").hidden=false;
 var s=document.createElement("script");
-s.src="Build/3164a67336ff277f5b6fa435591aa0cd.loader.js";
+s.src="Build/f2425534a790ba2d6dfb027d367a9127.loader.js";
 s.onload=function(){
   createUnityInstance(document.getElementById("c"),{
-    dataUrl:"Build/5b34512729c8325f918cf8bdac2ac23d.data.unityweb",frameworkUrl:"Build/493cb3c71df84a5037bb0fdfd675d000.framework.js.unityweb",codeUrl:"Build/eaf5185010904a8a5b86d15c310afb28.wasm.unityweb",
-    streamingAssetsUrl:"StreamingAssets",companyName:"Lumiere",productName:"DIGITAL WORLD",productVersion:"1.0.1"
+    dataUrl:"Build/7ecce97fe0c97f847950740f2620c8b4.data.unityweb",frameworkUrl:"Build/97e5733ab2e4dd0c965c7fe31c109ba1.framework.js.unityweb",codeUrl:"Build/c309039c2cacba69cef04c09f5c1b6d9.wasm.unityweb",
+    streamingAssetsUrl:"StreamingAssets",companyName:"Lumiere",productName:"DIGITAL WORLD",productVersion:"1.1.0"
   },function(p){document.getElementById("fill").style.width=(p*100)+"%"}).then(function(){document.getElementById("load").remove()}).catch(function(e){document.getElementById("msg").textContent="起動できませんでした："+e});
 };
 document.body.appendChild(s);
