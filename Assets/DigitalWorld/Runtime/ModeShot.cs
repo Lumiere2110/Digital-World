@@ -22,7 +22,7 @@ namespace DigitalWorld.Game
 
         private IEnumerator Start()
         {
-            Application.runInBackground = true; Directory.CreateDirectory(Folder); var a = Environment.GetCommandLineArgs(); role = a[Array.IndexOf(a, "-dw-net") + 1]; yield return Sec(1.5f);
+            Application.runInBackground = true; AudioListener.volume = 0; Directory.CreateDirectory(Folder); var a = Environment.GetCommandLineArgs(); role = a[Array.IndexOf(a, "-dw-net") + 1]; yield return Sec(1.5f);
             if (role == "train") yield return Train(); else if (role == "host") yield return Host(); else if (role == "guest") yield return Guest(); else yield return Random(); End();
         }
 
